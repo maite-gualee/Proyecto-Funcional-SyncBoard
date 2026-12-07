@@ -1,0 +1,79 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncBoard · Estudio Colaborativo en Tiempo Real</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="login-overlay" class="overlay">
+    <div class="glass-card login-box">
+      <div class="badge">FCIS · RxJS · WebSockets</div>
+      <h1>Sync<span>Board</span></h1>
+      <p>Pizarra colaborativa de ideas y bocetos en tiempo real.</p>
+      <form id="join-form">
+        <input type="text" id="username-input" placeholder="Tu nombre (ej. Javier)" required maxlength="18" />
+        <input type="text" id="room-input" placeholder="Código de sala (ej. UPSE-01)" required maxlength="15" />
+        <div class="color-picker-row">
+          <span>Tu color:</span>
+          <input type="color" id="user-color" value="#38bdf8" />
+        </div>
+        <button type="submit" class="btn-primary">Entrar a la Sala</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app" class="app-layout hidden">
+    <header class="topbar glass-panel">
+      <div class="brand">
+        <span class="dot-live" id="conn-indicator"></span>
+        <strong>SyncBoard</strong>
+        <span class="room-tag" id="display-room">SALA</span>
+        <span class="version-tag" id="display-version">v0</span>
+      </div>
+
+      <div class="toolbar">
+        <button class="tool-btn active" data-tool="select" title="Seleccionar y Mover">✋ Mover</button>
+        <button class="tool-btn" data-tool="note" title="Crear Nota Adhesiva">📝 Nota</button>
+        <button class="tool-btn" data-tool="draw" title="Dibujo Libre">✏️ Dibujar</button>
+        <button class="tool-btn danger" id="btn-delete" title="Eliminar Seleccionado">🗑️ Eliminar</button>
+        <button class="tool-btn warn" id="btn-simulate-disconnect" title="Probar Desconexión/Reconexión">🔌 Simular Corte</button>
+      </div>
+
+      <div class="users-bar" id="users-list"></div>
+    </header>
+
+    <main class="workspace">
+      <div class="canvas-wrapper" id="canvas-wrapper">
+        <canvas id="board-canvas"></canvas>
+        <div id="cursors-layer"></div>
+        <div id="toast-banner" class="toast hidden"></div>
+      </div>
+
+      <aside class="sidebar glass-panel">
+        <div class="sidebar-section">
+          <h3>📊 Métricas RxJS</h3>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span id="metric-room">0</span>
+              <small>Ops Sala</small>
+            </div>
+            <div class="metric-box">
+              <span id="metric-total">0</span>
+              <small>Global</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-section history-box">
+          <h3>🕒 Historial Autoritativo</h3>
+          <ul id="history-list"></ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
