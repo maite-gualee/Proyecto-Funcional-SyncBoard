@@ -1,74 +1,116 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SyncBoard · Estudio Colaborativo en Tiempo Real</title>
+  <title>SyncBoard · Pizarra Colaborativa Funcional</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="login-overlay" class="overlay">
-    <div class="glass-card login-box">
-      <div class="badge">FCIS · RxJS · WebSockets</div>
-      <h1>Sync<span>Board</span></h1>
-      <p>Pizarra colaborativa de ideas y bocetos en tiempo real.</p>
-      <form id="join-form">
-        <input type="text" id="username-input" placeholder="Tu nombre (ej. Javier)" required maxlength="18" />
-        <input type="text" id="room-input" placeholder="Código de sala (ej. UPSE-01)" required maxlength="15" />
-        <div class="color-picker-row">
-          <span>Tu color:</span>
-          <input type="color" id="user-color" value="#38bdf8" />
+  <!-- PANTALLA DE LOGIN / INGRESO A SALA -->
+  <section id="login-screen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-badge">PROGRAMACIÓN FUNCIONAL · RXJS + WEBSOCKETS</div>
+      <h1>🎨 SyncBoard</h1>
+      <p class="login-subtitle">Pizarra colaborativa en tiempo real con estado inmutable y resolución determinista de conflictos.</p>
+
+      <form id="join-form" class="login-form">
+        <div class="field-group">
+          <label for="input-user">Tu Nombre</label>
+          <input id="input-user" type="text" placeholder="Ej. Maite o David" required maxlength="24" />
         </div>
-        <button type="submit" class="btn-primary">Entrar a la Sala</button>
+
+        <div class="field-group">
+          <label for="input-room">Código de Sala</label>
+          <input id="input-room" type="text" placeholder="Ej. UPSE-01" value="UPSE-01" required maxlength="20" />
+        </div>
+
+        <div class="field-group">
+          <label>Color de Puntero y Notas</label>
+          <div id="color-picker" class="color-options">
+            <button type="button" class="color-swatch active" data-color="#38bdf8" style="background:#38bdf8"></button>
+            <button type="button" class="color-swatch" data-color="#f472b6" style="background:#f472b6"></button>
+            <button type="button" class="color-swatch" data-color="#34d399" style="background:#34d399"></button>
+            <button type="button" class="color-swatch" data-color="#fbbf24" style="background:#fbbf24"></button>
+            <button type="button" class="color-swatch" data-color="#a78bfa" style="background:#a78bfa"></button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary-full">Entrar a la Pizarra →</button>
       </form>
     </div>
-  </div>
+  </section>
 
-  <div id="app" class="app-layout hidden">
-    <header class="topbar glass-panel">
-      <div class="brand">
-        <span class="dot-live" id="conn-indicator"></span>
-        <strong>SyncBoard</strong>
-        <span class="room-tag" id="display-room">SALA</span>
-        <span class="version-tag" id="display-version">v0</span>
+  <!-- INTERFAZ PRINCIPAL DE LA PIZARRA -->
+  <div id="app-shell" class="app-container hidden">
+    <header class="topbar">
+      <div class="brand-area">
+        <span id="conn-indicator" class="status-dot" title="Estado de conexión"></span>
+        <strong class="brand-title">SyncBoard</strong>
+        <span id="display-room" class="badge-room">UPSE-01</span>
+        <span id="display-version" class="badge-version">v0</span>
       </div>
 
-      <div class="toolbar">
-        <button class="tool-btn active" data-tool="select" title="Seleccionar y Mover">✋ Mover</button>
-        <button class="tool-btn" data-tool="note" title="Crear Nota Adhesiva">📝 Nota</button>
-        <button class="tool-btn" data-tool="draw" title="Dibujo Libre">✏️ Dibujar</button>
-        <button class="tool-btn danger" id="btn-delete" title="Eliminar Seleccionado">🗑️ Eliminar</button>
-        <button class="tool-btn warn" id="btn-simulate-disconnect" title="Probar Desconexión/Reconexión">🔌 Simular Corte</button>
-      </div>
+      <nav class="toolbar" aria-label="Herramientas de pizarra">
+        <button id="tool-select" class="tool-btn active" data-tool="select" title="Seleccionar y mover notas">
+          ✋ Mover
+        </button>
+        <button id="tool-note" class="tool-btn" data-tool="note" title="Haz clic en la pizarra para agregar una nota">
+          📝 Agregar Nota
+        </button>
+        <button id="tool-draw" class="tool-btn" data-tool="draw" title="Dibujar a mano alzada">
+          ✏️ Dibujar
+        </button>
+        <button id="btn-delete-note" class="tool-btn btn-warn" title="Eliminar la nota seleccionada (o haz clic en modo borrar)">
+          🗑️ Borrar Nota
+        </button>
+        <button id="btn-clear-strokes" class="tool-btn btn-info" title="Eliminar todos los trazos a lápiz">
+          🧽 Borrar Trazos
+        </button>
+        <button id="btn-clear-all" class="tool-btn btn-danger" title="Limpiar toda la pizarra">
+          🧹 Borrar Todo
+        </button>
+      </nav>
 
-      <div class="users-bar" id="users-list"></div>
+      <div class="session-actions">
+        <div id="users-list" class="users-bar"></div>
+        <button id="btn-simulate-cut" class="action-btn btn-ghost" title="Probar reconexión automática">
+          🔌 Simular Corte
+        </button>
+        <button id="btn-change-room" class="action-btn btn-leave" title="Salir de esta sala y volver al login">
+          🚪 Cambiar de Sala
+        </button>
+      </div>
     </header>
 
     <main class="workspace">
-      <div class="canvas-wrapper" id="canvas-wrapper">
+      <div class="canvas-wrapper">
         <canvas id="board-canvas"></canvas>
         <div id="cursors-layer"></div>
         <div id="toast-banner" class="toast hidden"></div>
+        <div class="canvas-hint">
+          💡 Tip: Usa <strong>Agregar Nota</strong> y haz clic en el lienzo · Haz <strong>doble clic</strong> sobre una nota para editar su texto.
+        </div>
       </div>
 
-      <aside class="sidebar glass-panel">
-        <div class="sidebar-section">
+      <aside class="sidebar">
+        <div class="panel-card">
           <h3>📊 Métricas RxJS</h3>
-          <div class="metric-grid">
+          <div class="metrics-grid">
             <div class="metric-box">
-              <span id="metric-room">0</span>
-              <small>Ops Sala</small>
+              <span id="metric-room-ops" class="metric-val">0</span>
+              <span class="metric-lbl">Ops Sala</span>
             </div>
             <div class="metric-box">
-              <span id="metric-total">0</span>
-              <small>Global</small>
+              <span id="metric-global-ops" class="metric-val">0</span>
+              <span class="metric-lbl">Global</span>
             </div>
           </div>
         </div>
 
-        <div class="sidebar-section history-box">
+        <div class="panel-card history-card">
           <h3>🕒 Historial Autoritativo</h3>
-          <ul id="history-list"></ul>
+          <ul id="history-list" class="history-list"></ul>
         </div>
       </aside>
     </main>
