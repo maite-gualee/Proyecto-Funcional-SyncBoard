@@ -1,78 +1,85 @@
-﻿// tests/boardCore.test.js
 import { describe, it, expect } from 'vitest';
-import { createInitialRoomState, applyOperation } from '../src/core/boardCore.js';
+import { createInitialState, applyOperation } from '../src/core/boardCore.js';
 
-describe('Núcleo Funcional SyncBoard (FCIS)', () => {
-  it('debe agregar una nota de forma inmutable e incrementar la versión', () => {
-    const initial = createInitialRoomState('SALA-01');
-    const op = {
-      type: 'ADD_NOTE',
-      roomId: 'SALA-01',
-      user: 'Maite',
-      payload: { id: 'n1', x: 120, y: 150, text: 'Arquitectura FCIS', color: '#38bdf8' },
-    };
-
-    const res = applyOperation(initial, op, 1000);
-    expect(res.ok).toBe(true);
-    expect(res.state.version).toBe(1);
-    expect(res.state.elements['n1'].text).toBe('Arquitectura FCIS');
-    expect(initial.version).toBe(0);
-    expect(initial.elements['n1']).toBeUndefined();
+describe('SyncBoard Functional Core', () => {
+  it('crea estado inicial inmutable en versión 0', () => {
+    const state = createInitialState();
+    expect(state.version).toBe(0);
+    expect(Object.isFrozen(state)).toBe(true);
   });
 
-  it('debe resolver conflictos de edición concurrente marcando conflictResolved', () => {
-    let state = createInitialRoomState('SALA-01');
-    state = applyOperation(state, {
+  it('agrega notas y trazos sin mutar el estado previo', () => {
+    const s0 = createInitialState();
+    const r1 = applyOperation(s0, {
+      opId: 'op-1',
       type: 'ADD_NOTE',
-      roomId: 'SALA-01',
       user: 'Maite',
-      payload: { id: 'n1', x: 100, y: 100, text: 'Idea' },
-    }, 1000).state;
+      element: { id: 'n1', text: 'Hola UPSE', x: 50, y: 60 },
+    });
+    expect(r1.ok).toBe(true);
+    expect(r1.state.version).toBe(1);
+    expect(s0.version).toBe(0);
 
-    state = applyOperation(state, {
-      type: 'MOVE_ELEMENT',
-      roomId: 'SALA-01',
-      user: 'Javier',
-      payload: { id: 'n1', x: 200, y: 200, baseVersion: 1 },
-    }, 1005).state;
-
-    const conflictRes = applyOperation(state, {
-      type: 'MOVE_ELEMENT',
-      roomId: 'SALA-01',
-      user: 'Maite',
-      payload: { id: 'n1', x: 300, y: 300, baseVersion: 1 },
-    }, 1010);
-
-    expect(conflictRes.ok).toBe(true);
-    expect(conflictRes.state.elements['n1'].x).toBe(300);
-    expect(conflictRes.state.elements['n1'].conflictResolved).toBe(true);
-    expect(conflictRes.state.elements['n1'].elementVersion).toBe(3);
+    const r2 = applyOperation(r1.state, {
+      opId: 'op-2',
+      type: 'ADD_STROKE',
+      user: 'David',
+      element: { id: 'st1', points: [{ x: 10, y: 10 }, { x: 40, y: 40 }] },
+    });
+    expect(r2.ok).toBe(true);
+    expect(r2.state.version).toBe(2);
+    expect(Object.keys(r2.state.elements)).toHaveLength(2);
   });
 
-  it('debe rechazar operaciones sobre elementos eliminados', () => {
-    let state = createInitialRoomState('SALA-01');
+  it('permite borrar solo trazos manteniendo las notas intactas', () => {
+    let state = createInitialState();
     state = applyOperation(state, {
       type: 'ADD_NOTE',
-      roomId: 'SALA-01',
-      user: 'Javier',
-      payload: { id: 'n1', x: 50, y: 50, text: 'Borrar' },
-    }, 1000).state;
+      user: 'Maite',
+      element: { id: 'n1', text: 'Conservar nota' },
+    }).state;
+    state = applyOperation(state, {
+      type: 'ADD_STROKE',
+      user: 'David',
+      element: { id: 'st1', points: [{ x: 0, y: 0 }, { x: 20, y: 20 }] },
+    }).state;
+
+    const cleared = applyOperation(state, { type: 'CLEAR_STROKES', user: 'David' });
+    expect(cleared.ok).toBe(true);
+    expect(cleared.state.elements['n1']).toBeDefined();
+    expect(cleared.state.elements['st1']).toBeUndefined();
+  });
+
+  it('resuelve conflictos concurrentes de movimiento mediante Last-Write-Wins', () => {
+    let state = createInitialState();
+    state = applyOperation(state, {
+      type: 'ADD_NOTE',
+      user: 'Maite',
+      element: { id: 'n1', x: 10, y: 10 },
+    }).state;
 
     state = applyOperation(state, {
-      type: 'DELETE_ELEMENT',
-      roomId: 'SALA-01',
-      user: 'Maite',
-      payload: { id: 'n1' },
-    }, 1010).state;
-
-    const moveDeleted = applyOperation(state, {
       type: 'MOVE_ELEMENT',
-      roomId: 'SALA-01',
-      user: 'Javier',
-      payload: { id: 'n1', x: 90, y: 90 },
-    }, 1020);
+      user: 'Maite',
+      elementId: 'n1',
+      x: 100,
+      y: 100,
+      baseVersion: 1,
+      timestamp: 2000,
+    }).state;
 
-    expect(moveDeleted.ok).toBe(false);
-    expect(moveDeleted.error).toContain('no existe');
+    const concurrent = applyOperation(state, {
+      type: 'MOVE_ELEMENT',
+      user: 'David',
+      elementId: 'n1',
+      x: 250,
+      y: 250,
+      baseVersion: 1,
+      timestamp: 3000,
+    });
+
+    expect(concurrent.ok).toBe(true);
+    expect(concurrent.state.elements['n1'].conflictResolved).toBe(true);
+    expect(concurrent.state.elements['n1'].x).toBe(250);
   });
 });
